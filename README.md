@@ -474,6 +474,133 @@ attach, and whether the model may reach for one unprompted, are your decisions. 
 skill can carry scripts, and those scripts run, a skill you didn't write deserves the same
 suspicion as a tool you didn't write.
 
+### An open format, not one vendor's feature
+
+The API above is Anthropic's way to run skills. The folder format itself is an open
+standard. Anthropic published it as Agent Skills in December 2025, with the spec at
+[agentskills.io](https://agentskills.io/specification). In October 2026 Anthropic donated
+it to the Agentic AI Foundation (AAIF), a Linux Foundation body that also hosts MCP and
+AGENTS.md. Anthropic's announcement says more than 70 agent platforms have integrated it.
+The site's client showcase lists Claude Code, ChatGPT and Codex, GitHub Copilot, VS Code,
+Cursor, Gemini CLI, Goose, Junie, OpenCode, and others. So a skill folder you write once
+can be loaded by many agents, not only Claude.
+
+The required part is small. A `SKILL.md` starts with YAML frontmatter holding a `name` and
+a `description`:
+
+```markdown
+---
+name: release-notes
+description: Drafts release notes from merged pull requests. Use when asked for release notes or a changelog.
+---
+
+1. List the pull requests merged since the last tag.
+2. Group them by type: features, fixes, chores.
+...
+```
+
+The `name` has rules, and tools may reject a skill that breaks them: 1 to 64 characters,
+lowercase letters, digits, and hyphens only, no leading, trailing, or doubled hyphen, and
+it must match the folder name (so this one lives in `release-notes/SKILL.md`). The
+`description` is up to 1024 characters and should say both what the skill does and when to
+use it, because it is the one part the agent always sees. Optional fields include
+`license`, `compatibility`, `metadata`, and an experimental `allowed-tools`. Bundled files
+go in `scripts/`, `references/`, and `assets/`, loaded only when needed.
+
+An open format does not mean every tool behaves the same. Where skills are installed,
+whether the model picks one on its own, and whether `allowed-tools` is honored all vary by
+client. Test a shared skill in each tool you care about.
+
+---
+
+## 17. AGENTS.md, one instruction file for many coding agents
+
+Skills hold instructions for a task. A repository also needs standing instructions: how to
+build, how to run the tests, which conventions to follow. Every coding agent invented its
+own file for this, so a repo used by several agents ended up with several copies.
+
+[AGENTS.md](https://agents.md/) is the shared answer. It is a plain Markdown file at the
+repo root, a README written for agents. There is no required schema. It is now stewarded
+by the AAIF, and its site lists Codex, Jules, Gemini CLI, GitHub Copilot's coding agent,
+Cursor, VS Code, Zed, Aider, and many more as readers. In a monorepo you can put one in
+each subproject. The convention is that the nearest file to the code being edited wins,
+and the user's own chat instructions override all of them.
+
+```markdown
+# AGENTS.md
+## Setup
+python -m venv .venv && pip install -r requirements.txt
+## Tests
+python -m unittest discover -s tests   # must pass before any commit
+## Conventions
+- Examples run offline on the mock provider. Never require a key.
+```
+
+Claude Code is the one to check. Its own file is `CLAUDE.md`. Per its
+[memory docs](https://code.claude.com/docs/en/memory#agents-md), recent versions read
+`AGENTS.md` too, but by default only when no `CLAUDE.md` exists in the working directory
+or above it. If both exist, Claude Code reads `CLAUDE.md` only, unless you change a
+setting. The portable fix is a `CLAUDE.md` whose first line is `@AGENTS.md`, which imports
+the shared file. That works on older versions as well, and the docs say it never loads the
+file twice. Behavior here has changed release to release, so check the docs for the
+version you run.
+
+Why this is in a harness dive: loading instruction files is harness work. Which files to
+read, in what order, and which one wins on a conflict are choices the harness makes before
+the model sees anything, the same kind of choice as §5's policy. It is also an input you
+should treat with care. An `AGENTS.md` in a repo you cloned is text someone else wrote,
+going straight into the system prompt.
+
+---
+
+## 18. A2A, when the other agent isn't yours
+
+```bash
+python examples/17_a2a_handoff.py          # offline, standard library only
+```
+
+§7's subagents live in your process. You wrote them, they share your sandbox, and calling
+one is a function call. [A2A](https://a2a-protocol.org/latest/specification/)
+(Agent2Agent) is a protocol for the other case: the agent belongs to another team or
+vendor, runs on their servers, and all you can see is what it publishes and what it sends
+back. Its spec reached v1.0, and in August 2026 the project
+[joined the AAIF](https://a2a-protocol.org/latest/blog/2026/08/27/a-new-chapter-for-a2a-joining-the-agentic-ai-foundation/).
+That post places MCP as the vertical layer, an agent reaching down to tools and data, and
+A2A as the horizontal one, agents working with peer agents.
+
+The core pieces, from the v1.0 spec:
+
+| Concept | What it is |
+|---------|------------|
+| **Agent Card** | A JSON manifest served at `/.well-known/agent-card.json`: name, version, skills, capabilities (streaming, push notifications), auth schemes, and the interfaces it offers |
+| **Message** | One turn, with a role (`ROLE_USER` from the client, `ROLE_AGENT` from the server) and a list of parts |
+| **Part** | Exactly one of `text`, `raw` bytes, a file `url`, or structured `data`, with an optional media type |
+| **Task** | The unit of work, with an id and a status that moves through states such as `SUBMITTED`, `WORKING`, `INPUT_REQUIRED`, `COMPLETED`, `FAILED`, `REJECTED` |
+| **Artifact** | A task's output, made of parts. Results go here, not in chat messages |
+| **Bindings** | The same operations (`SendMessage`, `GetTask`, `CancelTask`, streaming, and more) over JSON-RPC, gRPC, or HTTP+JSON |
+
+One naming trap: an Agent Card's "skills" are a description of what a remote agent can do.
+They are not §16's Agent Skills folders, which are instructions loaded into your own agent.
+
+The example plays both sides with no network. A currency agent "owned by another team" is
+reachable only through a fake transport that carries JSON strings. The client fetches the
+card, sends a message that leaves out the amount, gets back a task in `INPUT_REQUIRED`,
+answers on the same task id, and receives the result as an artifact. A request outside
+the agent's skills comes back `REJECTED`. It leaves out HTTP, auth, streaming, and signed
+cards, which are the parts a real deployment spends most of its effort on.
+
+When do you need this? When the agents are owned by different teams or companies, run
+across a network boundary, and can't share code or state. Then you need discovery, a
+message format, long-running task tracking, and auth, and a shared protocol beats
+inventing one per partner. When you own both agents and they run in one system, you
+don't. A subagent, a queue, or §14's graph does the same job with far less machinery.
+Most apps are in that second group, and adding A2A there buys you a network hop and a
+spec to follow with nothing in return.
+
+A stable spec also doesn't settle the hard part. The protocol carries the request; it
+doesn't decide how much authority one agent should hand another, or how to trust what
+comes back. See "Agents talking to agents you don't own" below.
+
 ---
 
 ## The capstone: `agent_harness.py`
@@ -560,13 +687,14 @@ You've built a harness from scratch. What comes next is the same pieces, harder.
   database. The harder version is an agent calling one that belongs to someone else:
   different owner, different model, no shared state, and no ability to read the other
   side's code. That needs discovery (what can you do?), a message format, identity and
-  authorization, and a way to attribute cost. Interop protocols in this space, A2A
-  among them, are trying to standardize exactly that layer, roughly where MCP sits for
-  tools.
+  authorization, and a way to attribute cost. A2A (§18) standardizes the wire part of
+  that layer, roughly where MCP sits for tools: it has a v1.0 spec and now sits in the
+  same foundation as MCP.
 
   Worth being clear about what's settled and what isn't. MCP gave an agent a standard
-  way to reach tools and data, and it converged fast. The agent-to-agent layer hasn't,
-  and the reason is instructive: two tool calls are comparable because a tool is a
+  way to reach tools and data, and it converged fast. A2A gives the agent-to-agent layer
+  a shared message format, but the hard questions above it are still open, and the
+  reason is instructive: two tool calls are comparable because a tool is a
   function with a schema, while two agents differ in autonomy, cost per call, failure
   modes, and what they're allowed to do on your behalf. That's a harder thing to put
   behind one interface, and it's why the security half, delegated authority in
@@ -644,6 +772,7 @@ examples/
   14_managed_agents.py     ← the hosted end of the axis: Anthropic runs the harness
   15_skills.py             ← progressive-disclosure instructions (SKILL.md)
   16_model_approval.py     ← a reviewer instead of a person on ask, with a hand-off
+  17_a2a_handoff.py        ← an Agent Card + task handoff to a remote agent over a fake transport (offline)
 ```
 
 (`workspace/` and `runs/` are created by the examples and are git-ignored.)
