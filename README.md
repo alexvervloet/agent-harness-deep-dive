@@ -270,10 +270,10 @@ the retry safe at the thing being retried. No amount of durability upstream can 
 effect that isn't repeatable.
 
 On the newest Claude models a checkpoint has one more job: replay exactly what was sent.
-Claude Fable 5.1, Opus 5.5, and Sonnet 5.5 sign each thinking block with everything before
-it, so a resume that rebuilds the request from templates, re-renders the system prompt, or
-reorders the tools invalidates every block, and accounts created since 2026-08-31 get a
-400 for it. The Context Engineering dive's example 11 shows the check live. This harness
+Claude Fable 5.2 and 5.1, Opus 5.5, Sonnet 5.5, and Haiku 5.5 sign each thinking block with
+everything before it, so a resume that rebuilds the request from templates, re-renders the
+system prompt, or reorders the tools invalidates every block. Fable 5.2 returns a 400 for
+it on every account; the others do on accounts created since 2026-08-31. The Context Engineering dive's example 11 shows the check live. This harness
 sidesteps it the blunt way: its transcript keeps text and tool calls but not thinking
 blocks, so there's nothing to fail the check, and also nothing of the model's earlier
 reasoning survives a resume. Fine on Haiku 4.5, which is what it runs. A harness for those
