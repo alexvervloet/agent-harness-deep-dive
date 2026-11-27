@@ -44,6 +44,13 @@ WHY THIS BELONGS IN A HARNESS DIVE
     instructions with execution attached. Treat one you did not write with the
     same suspicion as a tool you did not write.
 
+AN OPEN FORMAT
+    The request above is Anthropic's API. The folder format is an open standard,
+    Agent Skills (agentskills.io), now hosted by the Agentic AI Foundation and
+    read by many agents beyond Claude. The required frontmatter is a `name`
+    (lowercase letters, digits, hyphens; matches the folder) and a
+    `description` (what it does and when to use it). README §16 has an example.
+
 Costs a little (code execution plus tokens), so it is opt-in:
 
     python examples/15_skills.py               # explain + list skills, free
