@@ -304,6 +304,32 @@ nodes each run a Harness (an agent as one step).
 
 ---
 
+## Section 18: A2A, when the other agent isn't yours
+
+**Predict.** In `examples/17_a2a_handoff.py`, step 3 sends just the text `"250"`. How
+does the remote agent know which currencies that number is for?
+
+<details><summary>▸ Answer</summary>
+
+The message carries the `taskId` from step 2, so the server adds it to that task's
+history and reads the currencies from the earlier message. Without the `taskId` it
+would start a new task, find no currencies, and reply `REJECTED`. State lives on the
+remote side, keyed by task id, because the client can't reach into it.
+</details>
+
+**Recall.** You own an orchestrator and three helper agents, all in one Python service.
+Should they talk over A2A?
+
+<details><summary>▸ Answer</summary>
+
+Almost certainly not. A2A earns its cost when agents belong to different owners and
+cross a network boundary: discovery, auth, and task tracking are problems you actually
+have. Inside one service, a subagent (§7) or a graph (§14) does the same job with a
+function call. Reach for A2A when you can't read or change the other side's code.
+</details>
+
+---
+
 ## Capstone: `agent_harness.py`
 
 **Do.** Run `python hands_on/agent_harness.py "write file todo.txt containing: ship
