@@ -444,6 +444,10 @@ split as an LLM judge in the [Evals dive](https://github.com/alexvervloet/evals-
 built into the harness. The same caveats apply. The evaluator is another model, so
 measure how often it passes bad work before you trust its verdict.
 
+A long run can outlive its credential. What should happen to an agent whose token
+expires or is revoked mid-run is
+[lesson 18 of the GenAI Security dive](https://github.com/alexvervloet/genai-security-deep-dive#18-expiry-and-revocation-mid-run).
+
 ---
 
 ## 16. Agent Skills, instructions that load on demand
