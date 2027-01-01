@@ -435,6 +435,15 @@ vendors, one lesson. The convenient call isn't the one you want in production. (
 against openai 3.24.0 and OpenAI's docs on 2026-10-07; it's a beta, so expect the surface
 to move.)
 
+One later addition is worth knowing about. On 2026-12-14 the
+[API changelog](https://developers.openai.com/api/docs/changelog) added outcomes to the
+beta. You set an outcome on a session and a separate evaluator checks the agent's work.
+A `needs_revision` verdict sends the agent back for another pass, and
+`outcome.max_iterations` caps the passes, so `2` allows one revision. It's the same
+split as an LLM judge in the [Evals dive](https://github.com/alexvervloet/evals-deep-dive),
+built into the harness. The same caveats apply. The evaluator is another model, so
+measure how often it passes bad work before you trust its verdict.
+
 ---
 
 ## 16. Agent Skills, instructions that load on demand
